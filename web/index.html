@@ -264,13 +264,6 @@ function renderDetail() {
       '聊天记录和登录态没丢，还在 <code>' + esc(c.container.split('/').pop()) + '</code> 里。点下面「修复副本」即可恢复。' +
       '</div>'
     : '';
-  const updateNote = (!c.hijacked && c.autoUpdate === 'risky')
-    ? '<div class="warnbox"><b>这个副本的自动更新是开着的。</b><br>' +
-      '微信的更新器是整包替换，文件锁拦不住它 —— 一旦腾讯发新版本，它会把 ' + esc(c.name) +
-      ' 直接换成官方包，Bundle ID 也变回原版，点图标就打开原版了（上次就是这么坏的）。<br>' +
-      '点下面「关闭自动更新」即可，不影响聊天和登录。' +
-      '</div>'
-    : '';
   const mainBtns = c.hijacked
     ? '<button class="primary" data-act="repair" data-path="' + esc(c.path) + '">修复副本</button>'
     : ((c.running
@@ -283,7 +276,6 @@ function renderDetail() {
   $('detail').innerHTML =
     '<div class="hero"><img class="icon-lg" src="' + iconURL(c) + '"><div><h2>' + esc(c.name) + '</h2><div class="meta">' + esc(c.path) + '</div></div></div>' +
     hijackNote +
-    updateNote +
     staleNote +
     '<div class="sec-t">操作</div><div class="btns">' +
       mainBtns +
@@ -292,7 +284,7 @@ function renderDetail() {
       '<button class="danger" data-act="remove" data-path="' + esc(c.path) + '" data-name="' + esc(c.name) + '">删除副本</button>' +
     '</div>' +
     '<div class="sec-t">当前状态</div><div class="kv">' + kv + '</div>' +
-    '<div class="hint">「退出」只结束这个副本自己的进程（按可执行文件路径精确匹配），不会影响原版微信。副本关键文件已锁定，微信的自动更新无法再把它整包替换成官方版本。</div>';
+    '<div class="hint">「退出」只结束这个副本自己的进程（按可执行文件路径精确匹配），不会影响原版微信。</div>';
   bindActions();
 }
 
