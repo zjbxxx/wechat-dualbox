@@ -216,7 +216,7 @@ function render() {
       c.running ? '<span class="badge run">运行中</span>' : '',
       c.valid || c.hijacked ? '' : '<span class="badge bad">签名异常</span>',
       c.stale && !c.hijacked ? '<span class="badge stale">可更新</span>' : '',
-      c.autoUpdate === 'risky' && !c.hijacked ? '<span class="badge hij">更新开着</span>' : '',
+      c.autoUpdate === 'risky' && !c.hijacked && !c.dirLocked ? '<span class="badge hij">更新开着</span>' : '',
       c.hasData ? '' : '<span class="badge">未登录</span>'
     ].join('');
     return '<div class="item ' + (c.path === sel ? 'on' : '') + '" data-p="' + esc(c.path) + '">' +
@@ -250,9 +250,12 @@ function renderDetail() {
     ['校验', c.valid ? '通过（valid on disk）' : '未通过，建议修复'],
     ['数据目录', c.container],
     ['状态', c.running ? '正在运行' : '未运行'],
-    ['防覆盖', c.locked ? '已锁定（微信更新器改不动它）' : '未锁定'],
+    ['防覆盖', c.dirLocked ? '已上锁（整包替换会被系统拒绝）'
+      : (c.locked ? '仅内部文件锁定（拦不住整包替换）' : '未锁定')],
     ['自动更新', c.autoUpdate === 'off' ? '已关闭'
-      : (c.autoUpdate === 'risky' ? '开着（微信会自动整包替换，有风险）' : '读不到')]
+      : (c.autoUpdate === 'risky'
+          ? (c.dirLocked ? '微信会定期检查，但替换不了（目录已上锁）' : '开着，副本有被替换的风险')
+          : '读不到')]
   ];
   const kv = rows.map(r => '<div class="k">' + r[0] + '</div><div class="v">' + esc(r[1]) + '</div>').join('');
   const staleNote = c.stale && S.sourceVersion && !c.hijacked
@@ -270,7 +273,7 @@ function renderDetail() {
         ? '<button data-act="quit" data-path="' + esc(c.path) + '">退出</button>'
         : '<button class="primary" data-act="launch" data-path="' + esc(c.path) + '">启动</button>') +
       '<button data-act="resign" data-path="' + esc(c.path) + '">修复签名</button>' +
-      (c.autoUpdate === 'risky' ? '<button data-act="guard" data-path="' + esc(c.path) + '">关闭自动更新</button>' : '') +
+      (!c.dirLocked ? '<button data-act="guard" data-path="' + esc(c.path) + '">加固防覆盖</button>' : '') +
       '<button data-act="icon" data-path="' + esc(c.path) + '" data-name="' + esc(c.name) + '">更换图标</button>' +
       (c.stale ? '<button data-act="refresh" data-path="' + esc(c.path) + '">刷新到最新版</button>' : ''));
   $('detail').innerHTML =
@@ -294,7 +297,7 @@ function bindActions() {
       const a = b.dataset.act, p = b.dataset.path;
       if (a === 'launch' || a === 'quit') return runAction({action: a, path: p}, a === 'launch' ? '启动中…' : '退出中…');
       if (a === 'resign') return runAction({action: 'resign', path: p}, '修复签名…');
-      if (a === 'guard') return runAction({action: 'guard', path: p}, '正在关闭自动更新…');
+      if (a === 'guard') return runAction({action: 'guard', path: p}, '正在加固防覆盖…');
       if (a === 'icon') return iconModal(p, b.dataset.name);
       if (a === 'reveal') return api('/api/openurl', {method: 'POST', body: JSON.stringify({path: p})});
       if (a === 'reveal-app') return api('/api/reveal', {method: 'POST', body: JSON.stringify({path: p})});

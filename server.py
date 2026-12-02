@@ -150,6 +150,7 @@ def copy_health(app):
         "bundleId": bid,
         "hijacked": hijacked,
         "locked": is_locked(app),
+        "dirLocked": is_dir_locked(app),
         "adhoc": si["adhoc"],
         "official": si["official"],
         "valid": si["valid"],
@@ -157,15 +158,32 @@ def copy_health(app):
     }
 
 
+def _has_flag(path, flag="uchg"):
+    rc, out, _ = run(["/bin/ls", "-ldO", path], timeout=10)
+    return rc == 0 and (" " + flag) in (" " + out)
+
+
 def is_locked(app):
-    p = os.path.join(app, "Contents/Info.plist")
-    rc, out, _ = run(["/bin/ls", "-lO", p], timeout=10)
-    return rc == 0 and " uchg" in " " + out
+    """内部关键文件是否被锁"""
+    return _has_flag(os.path.join(app, "Contents/Info.plist"))
+
+
+def is_dir_locked(app):
+    """副本目录本身是否被锁。
+
+    这才是真正能挡住整包替换的那一层：Sparkle 装更新是「rename 旧包 → 放新包」，
+    只要目录本身带 uchg，rename 和 rm 都会被内核直接拒绝（Operation not permitted），
+    而仅仅锁住目录里的文件，拦不住这种目录级替换。
+    """
+    return _has_flag(app)
 
 
 def set_lock(app, on, log=None):
     flag = "uchg" if on else "nouchg"
     done = 0
+    # 解锁先解目录、加锁最后锁目录：目录一旦上了 uchg，里面的条目就增删不得了
+    if not on:
+        run(["/usr/bin/chflags", flag, app], timeout=60)
     for rel in LOCK_PATHS:
         p = os.path.join(app, rel)
         if not os.path.exists(p):
@@ -173,9 +191,16 @@ def set_lock(app, on, log=None):
         rc, _, _ = run(["/usr/bin/chflags", "-R", flag, p], timeout=180)
         if rc == 0:
             done += 1
-    if log:
-        log("已锁定副本，微信更新器无法再覆盖它" if on
-            else "已解除锁定，可以改写副本", "ok" if on else "info")
+    if on:
+        rc, _, _ = run(["/usr/bin/chflags", flag, app], timeout=60)
+        if rc == 0:
+            done += 1
+            if log:
+                log("已锁定副本目录：整包替换会被文件系统直接拒绝", "ok")
+        elif log:
+            log("目录锁定失败，微信仍可能整包替换它", "warn")
+    elif log:
+        log("已解除锁定，可以改写副本", "info")
     return done
 
 
@@ -254,9 +279,9 @@ def su_disable(bundle_id, log=None):
     # 触发一次读，逼 cfprefsd 立刻落盘，避免进程退出时用内存旧值盖回去
     run(["/usr/bin/defaults", "read", bundle_id, "SUEnableAutomaticChecks"], timeout=10)
     if log:
-        log("已关闭自动更新（Info.plist + 运行时偏好两层）" if ok
+        log("已写入关闭偏好（注意：微信启动后 5 秒内会自己改回来，这层挡不住）" if ok
             else "运行时偏好写入失败，可能需要在副本界面里手动关闭自动更新",
-            "ok" if ok else "warn")
+            "info" if ok else "warn")
     return ok
 
 
@@ -457,6 +482,7 @@ def build_state(force=False):
             "official": h["official"],
             "hijacked": h["hijacked"],
             "locked": h["locked"],
+            "dirLocked": h["dirLocked"],
             "team": h["team"],
             "running": is_running(p),
             "container": cdir,
@@ -726,40 +752,59 @@ def do_remove(job, path, delete_data):
 
 
 def do_guard(job, path):
-    """只做一件事：把这个副本的自动更新彻底关掉（Info.plist + 运行时偏好两层）。
+    """让这个副本不可能被官方更新整包替换。
 
-    注意：微信运行期间会在退出时把它内存里的偏好写回磁盘，所以必须先退出再改，
-    改完再帮它启动回来。这也是为什么光在 Info.plist 里写 false 从来不管用。
+    先说清一件事：微信每次启动都会自己把「检查更新」重新打开 —— 实测退出后把偏好写成 0，
+    启动 5 秒内就变回 1、间隔也改回 300 秒。开关这一层是关不掉的，写 plist 也没用
+    （SUFeedURL 是代码里动态传的，Info.plist 里压根没有这个键）。
+
+    所以真正的防线不是关开关，而是给副本目录本身加 uchg：Sparkle 装更新必须先
+    「rename 旧包」才能把新包放进来，而目录带 uchg 时这一步会被内核直接拒绝。
+    锁内部文件只能防就地改写，拦不住目录级替换，这是之前判断失误的地方。
     """
     if not is_copy_path(path):
         raise RuntimeError("拒绝操作：这不是副本")
     suffix = os.path.basename(path)[len("WeChat"):-len(".app")]
     bid = bundle_for_suffix(suffix)
+
     before = auto_update_state(path, bid)
-    job.add("当前自动更新：%s" % {"off": "已关闭", "risky": "开着（有风险）",
+    already = is_dir_locked(path)
+    job.add("当前自动更新：%s" % {"off": "已关闭", "risky": "开着（微信会定期检查）",
                                   "unknown": "读不到"}.get(before, before), "info")
-    if before == "off":
-        job.add("已经是关闭状态，无需改动", "ok")
+    if before == "off" and already:
+        job.add("自动更新已关闭，副本目录也已上锁，无需改动", "ok")
         return
 
     was_running = is_running(path)
     if was_running:
-        job.add("先退出副本（它退出时会把旧偏好写回去，必须先关）", "info")
+        job.add("先退出副本（它运行时会抢着把偏好改回去）", "info")
         if not quit_app(path, job.add):
             raise RuntimeError("无法退出副本，请手动退出后重试")
         time.sleep(1.5)
 
+    # 第一层：尽量把偏好关掉。微信下次启动可能又打开，所以这层只是加分项。
     su_disable(bid, job.add)
 
-    after = auto_update_state(path, bid)
-    if after == "risky":
-        job.add("仍显示开着，请在这个副本的「设置 → 通用」里手动关闭自动更新", "err")
-        raise RuntimeError("自动更新未能关闭")
-    job.add("自动更新已关闭，微信不会再整包替换这个副本", "ok")
+    # 第二层（真正的防线）：锁内部文件 + 锁副本目录
+    if not already:
+        job.add("给副本目录本身加锁 —— 这一步才是真正挡住整包替换的", "info")
+    set_lock(path, True, job.add)
+    if not is_dir_locked(path):
+        raise RuntimeError("目录锁定失败，副本仍可能被整包替换")
 
     if was_running:
         run(["/usr/bin/open", path], timeout=20)
-        job.add("已重新启动副本，设置从现在起生效", "ok")
+        job.add("已重新启动副本", "ok")
+        # 微信启动 5 秒内就会把「检查更新」改回 1，等够再复查，免得又报一个假成功
+        time.sleep(8)
+
+    after = auto_update_state(path, bid)
+    if after == "off":
+        job.add("自动更新偏好已关闭，副本目录也已上锁", "ok")
+    else:
+        job.add("开关又被微信自己打开了（启动后几秒内就会，间隔 5 分钟）—— 这一层关不掉，别指望它",
+                "warn")
+    job.add("副本目录已上锁：即使它下载了新版本，也无法替换这个副本 —— 这才是真正的防线", "ok")
 
 
 def do_icon(job, path, mode, data=None):
