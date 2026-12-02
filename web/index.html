@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>微信双开助手</title>
+<style>
+  :root{
+    --bg:#f5f5f7; --card:#ffffff; --line:#e3e3e8; --line-soft:#efeff2;
+    --tx:#1d1d1f; --tx2:#6e6e76; --tx3:#a1a1aa;
+    --green:#07c160; --green-d:#06a552; --green-l:#eafaf1;
+    --red:#e5484d; --red-l:#fdeded; --amber:#c77b12; --amber-l:#fdf4e6;
+    --radius:12px;
+  }
+  *{box-sizing:border-box; -webkit-user-select:none; user-select:none}
+  html,body{height:100%;margin:0}
+  body{
+    font:13px/1.55 -apple-system,"SF Pro Text","PingFang SC",sans-serif;
+    background:var(--bg); color:var(--tx); overflow:hidden;
+    display:flex; flex-direction:column;
+  }
+  header{
+    height:60px; flex:0 0 auto; display:flex; align-items:center;
+    padding:0 20px; gap:12px; background:rgba(255,255,255,.78);
+    backdrop-filter:saturate(180%) blur(20px); border-bottom:1px solid var(--line);
+  }
+  .logo{width:28px;height:28px;border-radius:8px;background:var(--green);
+    display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+  h1{font-size:14px;font-weight:600;margin:0;letter-spacing:.2px}
+  .sub{font-size:11px;color:var(--tx3);margin-top:-2px}
+  .grow{flex:1}
+  .pill{
+    display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;
+    border-radius:999px;background:#fff;border:1px solid var(--line);
+    font-size:11.5px;color:var(--tx2);
+  }
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--tx3)}
+  .dot.ok{background:var(--green)} .dot.warn{background:#f0a020} .dot.err{background:var(--red)}
+  main{flex:1;display:flex;min-height:0;padding:16px;gap:14px}
+  .col-left{width:300px;flex:0 0 300px;display:flex;flex-direction:column;gap:10px;min-height:0}
+  .col-right{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;min-height:0}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:0 1px 2px rgba(0,0,0,.03)}
+  .panel-hd{height:40px;display:flex;align-items:center;padding:0 14px;gap:8px;
+    border-bottom:1px solid var(--line-soft);font-size:12px;font-weight:600;color:var(--tx2)}
+  .list{overflow:auto;padding:8px;display:flex;flex-direction:column;gap:6px;flex:1;min-height:0}
+  .item{
+    border:1px solid transparent;border-radius:9px;padding:10px 11px;cursor:pointer;
+    transition:background .12s,border-color .12s;
+  }
+  .item:hover{background:#fafafb}
+  .item.on{background:var(--green-l);border-color:#c9ecd8}
+  .item .n{display:flex;align-items:center;gap:6px;font-weight:600;font-size:12.5px}
+  .item .m{color:var(--tx3);font-size:11px;margin-top:2px;display:flex;gap:8px;flex-wrap:wrap}
+  .badge{font-size:10px;padding:1px 6px;border-radius:5px;background:#f1f1f4;color:var(--tx2);font-weight:500}
+  .badge.run{background:#e6f8ee;color:#067a43}
+  .badge.stale{background:var(--amber-l);color:var(--amber)}
+  .badge.bad{background:var(--red-l);color:var(--red)}
+  .badge.hij{background:#fdecec;color:#b42318}
+  .warnbox{font-size:11.5px;color:#8a1c13;background:#fdf0ef;border:1px solid #f7d4d0;
+    padding:11px 13px;border-radius:9px;margin-bottom:16px;line-height:1.7}
+  .warnbox b{color:#b42318}
+  .warnbox code{font-family:ui-monospace,Menlo,monospace;font-size:11px;background:#fff;
+    padding:1px 5px;border-radius:4px;color:#b42318}
+  button{font-family:inherit;font-size:12.5px;border-radius:8px;height:30px;padding:0 12px;
+    border:1px solid var(--line);background:#fff;color:var(--tx);cursor:pointer;
+    transition:background .12s,border-color .12s,opacity .12s}
+  button:hover{background:#f7f7f9}
+  button:disabled{opacity:.45;cursor:default}
+  button.primary{background:var(--green);border-color:var(--green);color:#fff;font-weight:600}
+  button.primary:hover{background:var(--green-d);border-color:var(--green-d)}
+  button.ghost{border-color:transparent;background:transparent;color:var(--tx2)}
+  button.ghost:hover{background:#f0f0f3}
+  button.danger{color:var(--red);border-color:#f3c9c9;background:#fff}
+  button.danger:hover{background:var(--red-l)}
+  .detail{padding:18px;overflow:auto;flex:1;min-height:0}
+  .hero{display:flex;align-items:flex-start;gap:14px;margin-bottom:18px}
+  .icon-lg{width:52px;height:52px;border-radius:13px;flex:0 0 auto;object-fit:cover;
+    background:var(--green);box-shadow:0 2px 10px rgba(0,0,0,.14)}
+  .ico{width:24px;height:24px;border-radius:6px;flex:0 0 auto;object-fit:cover;background:#eceff1}
+  .hero h2{margin:0;font-size:17px;font-weight:600;letter-spacing:.2px}
+  .hero .meta{color:var(--tx3);font-size:11.5px;margin-top:3px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .kv{display:grid;grid-template-columns:96px 1fr;gap:9px 14px;font-size:12.5px;
+    padding:14px;background:#fafafb;border:1px solid var(--line-soft);border-radius:10px;margin-bottom:18px}
+  .kv .k{color:var(--tx3)}
+  .kv .v{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;
+    color:var(--tx);word-break:break-all; -webkit-user-select:text; user-select:text}
+  .sec-t{font-size:11px;font-weight:600;color:var(--tx3);letter-spacing:.6px;margin:0 0 9px 2px}
+  .btns{display:flex;flex-wrap:wrap;gap:8px}
+  .empty{display:flex;flex-direction:column;align-items:center;justify-content:center;
+    height:100%;text-align:center;color:var(--tx3);gap:6px;padding:20px}
+  .empty h3{font-size:14px;color:var(--tx2);margin:8px 0 0;font-weight:600}
+  .empty p{margin:0;font-size:12px;max-width:320px;line-height:1.7}
+  .logbox{flex:0 0 168px;display:flex;flex-direction:column;min-height:0}
+  .logbox.mini{flex:0 0 40px}
+  .logbox.mini .logs{display:none}
+  .logs{flex:1;overflow:auto;padding:8px 12px 12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+    font-size:11px;line-height:1.75;color:var(--tx2);-webkit-user-select:text;user-select:text}
+  .logs div{white-space:pre-wrap;word-break:break-all}
+  .logs .l-head{color:var(--tx);font-weight:600}
+  .logs .l-ok{color:#067a43} .logs .l-err{color:var(--red)} .logs .l-warn{color:var(--amber)}
+  .logs .l-cmd{color:#3b6fd4} .logs .l-out{color:var(--tx3)}
+  .mask{position:absolute;inset:0;background:rgba(0,0,0,.28);display:none;
+    align-items:center;justify-content:center;z-index:20}
+  .mask.on{display:flex}
+  .modal{width:380px;background:#fff;border-radius:14px;padding:20px;
+    box-shadow:0 20px 60px rgba(0,0,0,.22)}
+  .modal h3{margin:0 0 8px;font-size:14px}
+  .modal p{margin:0 0 16px;font-size:12.5px;color:var(--tx2);line-height:1.65}
+  .modal .row{display:flex;justify-content:flex-end;gap:8px}
+  .field{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+  .field label{font-size:12px;color:var(--tx2)}
+  .field input{flex:1;height:30px;border:1px solid var(--line);border-radius:8px;padding:0 10px;
+    font-family:ui-monospace,Menlo,monospace;font-size:12.5px;outline:none;-webkit-user-select:text;user-select:text}
+  .field input:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(7,193,96,.12)}
+  .spin{width:12px;height:12px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;
+    border-radius:50%;animation:sp .7s linear infinite;display:inline-block;vertical-align:-2px;margin-right:6px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .hint{font-size:11px;color:var(--tx3);margin-top:10px;line-height:1.6}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M9.2 4C5.2 4 2 6.7 2 10c0 1.9 1 3.6 2.7 4.8L4 17.5l3-1.4c.7.2 1.4.3 2.2.3h.4c-.2-.5-.3-1.1-.3-1.7 0-3.1 2.9-5.5 6.6-5.5h.3C15.7 6.3 12.8 4 9.2 4z" fill="#fff" opacity=".95"/><path d="M22 14.7c0-2.6-2.4-4.7-5.4-4.7s-5.4 2.1-5.4 4.7 2.4 4.7 5.4 4.7c.7 0 1.3-.1 1.9-.3l2.4 1.1-.6-2c1-.9 1.7-2.1 1.7-3.5z" fill="#fff" opacity=".7"/></svg>
+  </div>
+  <div>
+    <h1>微信双开助手</h1>
+    <div class="sub" id="sub">正在读取环境…</div>
+  </div>
+  <div class="grow"></div>
+  <div class="pill" id="envPill"><span class="dot"></span><span id="envText">检查中</span></div>
+  <button class="primary" id="btnNew">＋ 新建副本</button>
+</header>
+
+<main>
+  <div class="col-left">
+    <div class="panel" style="flex:1;display:flex;flex-direction:column;min-height:0">
+      <div class="panel-hd"><span>副本</span><span class="grow"></span><span id="cnt" style="font-weight:400;color:var(--tx3)">0</span></div>
+      <div class="list" id="list"></div>
+    </div>
+  </div>
+  <div class="col-right">
+    <div class="panel" style="flex:1;display:flex;flex-direction:column;min-height:0">
+      <div class="panel-hd"><span id="dtTitle">详情</span></div>
+      <div class="detail" id="detail"></div>
+    </div>
+    <div class="panel logbox" id="logbox">
+      <div class="panel-hd" style="cursor:pointer" id="logHd">
+        <span>运行日志</span>
+        <span class="grow"></span>
+        <span id="logState" style="font-weight:400;color:var(--tx3)">空闲</span>
+        <svg width="10" height="10" viewBox="0 0 10 10" id="chev" style="transition:transform .15s"><path d="M2 4l3 3 3-3" stroke="#a1a1aa" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>
+      </div>
+      <div class="logs" id="logs"></div>
+    </div>
+  </div>
+</main>
+
+<div class="mask" id="mask"><div class="modal" id="modal"></div></div>
+
+<script>
+const TOKEN = new URLSearchParams(location.search).get('t') || '';
+const H = {'X-Token': TOKEN, 'Content-Type': 'application/json'};
+let S = null, sel = null, busy = false, lastLogLen = 0;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const iconURL = c => '/api/icon?t=' + TOKEN + '&path=' + encodeURIComponent(c.path) + '&v=' + (c.iconV || 0);
+
+async function api(p, opt) {
+  let r;
+  try {
+    r = await fetch(p, Object.assign({headers: H}, opt || {}));
+  } catch (e) {
+    throw new Error('本地服务没有响应，可能刚重启，请等两秒再试一次');
+  }
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+
+function setPing() { fetch('/api/ping').catch(()=>{}); }
+setInterval(setPing, 6000); setPing();
+
+let reconnectTries = 0;
+async function loadState(force) {
+  try {
+    S = await api('/api/state' + (force ? '?force=1' : ''));
+    reconnectTries = 0;
+    render();
+  } catch (e) {
+    $('sub').textContent = '本地服务已断开，正在自动重连…';
+    if (reconnectTries++ < 6) setTimeout(() => loadState(force), 2000);
+    else $('sub').textContent = '本地服务未启动，请退出应用后重新打开';
+  }
+}
+
+function render() {
+  const o = S.origin;
+  $('sub').textContent = o.exists ? ('官方客户端 ' + o.version + ' · ' + S.copies.length + ' 个副本')
+                                  : '未检测到 /Applications/WeChat.app';
+  const pill = $('envPill'), t = $('envText');
+  pill.querySelector('.dot').className = 'dot ' + (!o.exists ? 'err' : (S.writable ? 'ok' : 'warn'));
+  t.textContent = !o.exists ? '未安装微信' : (S.writable ? '就绪' : '目录不可写');
+
+  const list = $('list');
+  $('cnt').textContent = S.copies.length;
+  if (!S.copies.length) {
+    list.innerHTML = '<div style="padding:26px 14px;text-align:center;color:var(--tx3);font-size:12px;line-height:1.8">还没有副本<br>点右上角「新建副本」开始</div>';
+    if (!sel) renderEmpty();
+    return;
+  }
+  if (!sel || !S.copies.find(c => c.path === sel)) sel = S.copies[0].path;
+  list.innerHTML = S.copies.map(c => {
+    const badges = [
+      c.hijacked ? '<span class="badge hij">已被覆盖</span>' : '',
+      c.running ? '<span class="badge run">运行中</span>' : '',
+      c.valid || c.hijacked ? '' : '<span class="badge bad">签名异常</span>',
+      c.stale && !c.hijacked ? '<span class="badge stale">可更新</span>' : '',
+      c.autoUpdate === 'risky' && !c.hijacked ? '<span class="badge hij">更新开着</span>' : '',
+      c.hasData ? '' : '<span class="badge">未登录</span>'
+    ].join('');
+    return '<div class="item ' + (c.path === sel ? 'on' : '') + '" data-p="' + esc(c.path) + '">' +
+      '<div class="n"><img class="ico" src="' + iconURL(c) + '"> ' + esc(c.name) + badges + '</div>' +
+      '<div class="m" style="padding-left:30px"><span>' + esc(c.version || '?') + '</span><span>' + esc(c.bundleId) + '</span></div></div>';
+  }).join('');
+  list.querySelectorAll('.item').forEach(el => el.onclick = () => { sel = el.dataset.p; render(); });
+  renderDetail();
+}
+
+function renderEmpty() {
+  $('dtTitle').textContent = '开始';
+  $('detail').innerHTML =
+    '<div class="empty">' +
+    '<svg width="46" height="46" viewBox="0 0 24 24" fill="none" opacity=".28"><rect x="2.5" y="2.5" width="19" height="19" rx="5" stroke="#1d1d1f" stroke-width="1.4"/><path d="M12 8v8M8 12h8" stroke="#1d1d1f" stroke-width="1.4" stroke-linecap="round"/></svg>' +
+    '<h3>还没有副本</h3>' +
+    '<p>点右上角「新建副本」，工具会复制一份官方微信、改掉它的身份标识并重新签名。整个过程约 20 秒，原版微信不受影响。</p>' +
+    '<button class="primary" style="margin-top:14px" onclick="newCopy()">＋ 新建副本</button></div>';
+  $('dtTitle').textContent = '详情';
+}
+
+function renderDetail() {
+  const c = S.copies.find(x => x.path === sel);
+  if (!c) return renderEmpty();
+  $('dtTitle').textContent = c.name;
+  const rows = [
+    ['版本', c.version || '未知'],
+    ['Bundle ID', c.hijacked ? (c.bundleId + '（应该退回 ' + c.expectedBundleId + '）') : c.bundleId],
+    ['签名', c.adhoc ? 'ad-hoc 本地签名' : ('开发者签名 ' + (c.team || '')),
+      ],
+    ['校验', c.valid ? '通过（valid on disk）' : '未通过，建议修复'],
+    ['数据目录', c.container],
+    ['状态', c.running ? '正在运行' : '未运行'],
+    ['防覆盖', c.locked ? '已锁定（微信更新器改不动它）' : '未锁定'],
+    ['自动更新', c.autoUpdate === 'off' ? '已关闭'
+      : (c.autoUpdate === 'risky' ? '开着（微信会自动整包替换，有风险）' : '读不到')]
+  ];
+  const kv = rows.map(r => '<div class="k">' + r[0] + '</div><div class="v">' + esc(r[1]) + '</div>').join('');
+  const staleNote = c.stale && S.sourceVersion && !c.hijacked
+    ? '<div style="font-size:11.5px;color:var(--amber);background:var(--amber-l);border:1px solid #f5e2c0;padding:8px 10px;border-radius:8px;margin-bottom:14px">官方包已到 ' + esc(S.sourceVersion) + '，这个副本还停在 ' + esc(c.version) + '，可以一键刷新（聊天数据保留）。</div>'
+    : '';
+  const hijackNote = c.hijacked
+    ? '<div class="warnbox"><b>这个副本已经被官方更新覆盖了。</b><br>' +
+      '它的 Bundle ID 变回 <code>com.tencent.xinWeChat</code>，签名也恢复成腾讯官方签名，跟原版微信成了同一个身份 —— 所以点这个图标启动的其实是原版。<br>' +
+      '聊天记录和登录态没丢，还在 <code>' + esc(c.container.split('/').pop()) + '</code> 里。点下面「修复副本」即可恢复。' +
+      '</div>'
+    : '';
+  const updateNote = (!c.hijacked && c.autoUpdate === 'risky')
+    ? '<div class="warnbox"><b>这个副本的自动更新是开着的。</b><br>' +
+      '微信的更新器是整包替换，文件锁拦不住它 —— 一旦腾讯发新版本，它会把 ' + esc(c.name) +
+      ' 直接换成官方包，Bundle ID 也变回原版，点图标就打开原版了（上次就是这么坏的）。<br>' +
+      '点下面「关闭自动更新」即可，不影响聊天和登录。' +
+      '</div>'
+    : '';
+  const mainBtns = c.hijacked
+    ? '<button class="primary" data-act="repair" data-path="' + esc(c.path) + '">修复副本</button>'
+    : ((c.running
+        ? '<button data-act="quit" data-path="' + esc(c.path) + '">退出</button>'
+        : '<button class="primary" data-act="launch" data-path="' + esc(c.path) + '">启动</button>') +
+      '<button data-act="resign" data-path="' + esc(c.path) + '">修复签名</button>' +
+      (c.autoUpdate === 'risky' ? '<button data-act="guard" data-path="' + esc(c.path) + '">关闭自动更新</button>' : '') +
+      '<button data-act="icon" data-path="' + esc(c.path) + '" data-name="' + esc(c.name) + '">更换图标</button>' +
+      (c.stale ? '<button data-act="refresh" data-path="' + esc(c.path) + '">刷新到最新版</button>' : ''));
+  $('detail').innerHTML =
+    '<div class="hero"><img class="icon-lg" src="' + iconURL(c) + '"><div><h2>' + esc(c.name) + '</h2><div class="meta">' + esc(c.path) + '</div></div></div>' +
+    hijackNote +
+    updateNote +
+    staleNote +
+    '<div class="sec-t">操作</div><div class="btns">' +
+      mainBtns +
+      '<button data-act="reveal" data-path="' + esc(c.container) + '">打开数据目录</button>' +
+      '<button data-act="reveal-app" data-path="' + esc(c.path) + '">在访达中显示</button>' +
+      '<button class="danger" data-act="remove" data-path="' + esc(c.path) + '" data-name="' + esc(c.name) + '">删除副本</button>' +
+    '</div>' +
+    '<div class="sec-t">当前状态</div><div class="kv">' + kv + '</div>' +
+    '<div class="hint">「退出」只结束这个副本自己的进程（按可执行文件路径精确匹配），不会影响原版微信。副本关键文件已锁定，微信的自动更新无法再把它整包替换成官方版本。</div>';
+  bindActions();
+}
+
+function bindActions() {
+  $('detail').querySelectorAll('button[data-act]').forEach(b => {
+    b.onclick = () => {
+      const a = b.dataset.act, p = b.dataset.path;
+      if (a === 'launch' || a === 'quit') return runAction({action: a, path: p}, a === 'launch' ? '启动中…' : '退出中…');
+      if (a === 'resign') return runAction({action: 'resign', path: p}, '修复签名…');
+      if (a === 'guard') return runAction({action: 'guard', path: p}, '正在关闭自动更新…');
+      if (a === 'icon') return iconModal(p, b.dataset.name);
+      if (a === 'reveal') return api('/api/openurl', {method: 'POST', body: JSON.stringify({path: p})});
+      if (a === 'reveal-app') return api('/api/reveal', {method: 'POST', body: JSON.stringify({path: p})});
+      if (a === 'repair') return confirmBox('修复这个副本？',
+        '会用官方包重新生成一份独立副本：换回它自己的 Bundle ID、装回编号图标、重新签名并锁定。聊天记录与登录态保存在容器里，修复后还是同一个账号，通常不需要重新扫码。',
+        '开始修复', () => runAction({action: 'repair', path: p}, '修复中…'), false);
+      if (a === 'refresh') return confirmBox('刷新到最新版？',
+        '会先退出 ' + b.closest('.detail').querySelector('h2').textContent + '，用当前官方版本重新生成。聊天记录与登录态保留，但如果登录态失效需要重新扫码。',
+        '开始刷新', () => runAction({action: 'refresh', path: p}, '刷新中…'), false);
+      if (a === 'remove') return confirmBox('删除 ' + b.dataset.name + '？',
+        '应用会从 /Applications 删除。聊天数据默认保留，你可以勾选一并清除。这个过程不可撤销。',
+        '删除', (del) => runAction({action: 'remove', path: p, deleteData: del}, '删除中…'), true);
+    };
+  });
+}
+
+function confirmBox(title, body, okText, cb, withCheck) {
+  $('modal').innerHTML = '<h3>' + esc(title) + '</h3><p>' + esc(body) + '</p>' +
+    (withCheck ? '<label style="display:flex;align-items:center;gap:7px;font-size:12px;color:var(--tx2);margin:-6px 0 16px"><input type="checkbox" id="delData"> 同时清除聊天数据容器</label>' : '') +
+    '<div class="row"><button id="mCancel">取消</button><button class="danger" id="mOk">' + esc(okText) + '</button></div>';
+  $('mask').classList.add('on');
+  $('mCancel').onclick = () => $('mask').classList.remove('on');
+  $('mOk').onclick = () => {
+    const d = withCheck ? $('delData').checked : false;
+    $('mask').classList.remove('on');
+    cb(d);
+  };
+}
+
+function iconModal(p, name) {
+  const c = S.copies.find(x => x.path === p) || {};
+  const suffix = (c.name || '').replace('WeChat', '');
+  const hasBadge = /^[2-9]$/.test(suffix);
+  $('modal').innerHTML = '<h3>更换图标</h3>' +
+    '<p>给 ' + esc(name) + ' 换一个在程序坞里一眼能认出来的图标。改完会自动重新签名，不影响登录状态。</p>' +
+    '<div style="display:flex;gap:12px;align-items:center;margin-bottom:16px">' +
+      '<img src="' + (c.path ? iconURL(c) : '') + '" style="width:56px;height:56px;border-radius:14px;box-shadow:0 2px 10px rgba(0,0,0,.14)">' +
+      '<div style="font-size:11.5px;color:var(--tx3);line-height:1.7">当前图标<br>建议使用 1024×1024 的正方形 PNG</div>' +
+    '</div>' +
+    '<div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px">' +
+      '<button id="icAuto"' + (hasBadge ? '' : ' disabled') + '>使用编号角标' + (hasBadge ? '（数字 ' + esc(suffix) + '）' : '（仅支持后缀 2-9）') + '</button>' +
+      '<button id="icPick">从文件选择一张图片…</button>' +
+      '<button id="icReset" class="ghost">恢复微信官方图标</button>' +
+    '</div>' +
+    '<div class="row"><button id="mCancel">关闭</button></div>' +
+    '<input type="file" id="icFile" accept="image/png,image/jpeg,image/webp,image/heic" style="display:none">';
+
+  $('mask').classList.add('on');
+  $('mCancel').onclick = () => $('mask').classList.remove('on');
+  if ($('icAuto')) $('icAuto').onclick = () => { $('mask').classList.remove('on'); runAction({action: 'icon_badge', path: p}, '设置图标…'); };
+  $('icReset').onclick = () => { $('mask').classList.remove('on'); runAction({action: 'icon_restore', path: p}, '恢复图标…'); };
+  $('icPick').onclick = () => $('icFile').click();
+  $('icFile').onchange = () => {
+    const f = $('icFile').files[0];
+    if (!f) return;
+    if (f.size > 8 * 1024 * 1024) { $('icPick').textContent = '图片太大（超过 8MB）'; return; }
+    const rd = new FileReader();
+    rd.onload = () => {
+      $('mask').classList.remove('on');
+      runAction({action: 'icon_file', path: p, data: rd.result}, '设置图标…');
+    };
+    rd.readAsDataURL(f);
+  };
+}
+
+function newCopy() {
+  const def = S ? S.nextSuffix : '2';
+  $('modal').innerHTML = '<h3>新建副本</h3><p>复制一份官方微信并赋予独立身份。后缀决定应用名与 Bundle ID，例如 2 → WeChat2.app。</p>' +
+    '<div class="field"><label>后缀</label><input id="sfx" value="' + esc(def) + '" maxlength="3" autocomplete="off"></div>' +
+    '<div class="row"><button id="mCancel">取消</button><button class="primary" id="mOk">创建</button></div>';
+  $('mask').classList.add('on');
+  $('mCancel').onclick = () => $('mask').classList.remove('on');
+  const go = () => {
+    const v = $('sfx').value.trim();
+    if (!/^[A-Za-z0-9]{1,3}$/.test(v)) { $('sfx').style.borderColor = '#e5484d'; return; }
+    $('mask').classList.remove('on');
+    runAction({action: 'create', suffix: v}, '创建中…');
+  };
+  $('mOk').onclick = go;
+  $('sfx').onkeydown = e => { if (e.key === 'Enter') go(); };
+  setTimeout(() => { const i = $('sfx'); i.focus(); i.select(); }, 30);
+}
+
+async function runAction(payload, label) {
+  if (busy) return;
+  busy = true;
+  lastLogLen = 0;
+  $('logs').innerHTML = '';
+  $('logState').textContent = label;
+  $('logbox').classList.remove('mini');
+  try {
+    const r = await api('/api/action', {method: 'POST', body: JSON.stringify(payload)});
+    pollJob(r.job);
+  } catch (e) {
+    addLog({level: 'err', text: '启动任务失败：' + e.message});
+    busy = false;
+  }
+}
+
+async function pollJob(id) {
+  try {
+    const j = await api('/api/job?id=' + id);
+    renderLogs(j.logs, true);
+    if (!j.done) return setTimeout(() => pollJob(id), 350);
+    $('logState').textContent = j.ok ? '完成' : '失败';
+    busy = false;
+    await loadState(true);
+  } catch (e) {
+    busy = false;
+    $('logState').textContent = '连接中断';
+  }
+}
+
+function renderLogs(logs, incremental) {
+  if (!logs) return;
+  const box = $('logs');
+  if (!incremental || logs.length < lastLogLen) { box.innerHTML = ''; lastLogLen = 0; }
+  for (let i = lastLogLen; i < logs.length; i++) addLog(logs[i]);
+  lastLogLen = logs.length;
+}
+
+function addLog(l) {
+  const d = document.createElement('div');
+  d.className = 'l-' + (l.level || 'info');
+  d.textContent = (l.level === 'cmd' ? '' : '') + l.text;
+  if (l.level === 'head') d.textContent = '▸ ' + l.text;
+  $('logs').appendChild(d);
+  $('logs').scrollTop = $('logs').scrollHeight;
+}
+
+$('btnNew').onclick = newCopy;
+$('logHd').onclick = () => {
+  $('logbox').classList.toggle('mini');
+  $('chev').style.transform = $('logbox').classList.contains('mini') ? 'rotate(-90deg)' : '';
+};
+$('mask').onclick = e => { if (e.target === $('mask')) $('mask').classList.remove('on'); };
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') $('mask').classList.remove('on');
+});
+
+loadState();
+setInterval(() => { if (!busy) loadState(); }, 6000);
+</script>
+</body>
+</html>
