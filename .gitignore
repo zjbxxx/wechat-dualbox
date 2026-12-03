@@ -1,5 +1,6 @@
 # 构建产物
 dist/
+release/
 *.app/
 *.app
 
@@ -16,3 +17,7 @@ __pycache__/
 # 日志与临时文件
 *.log
 *.url
+
+# 编辑器
+.idea/
+.vscode/

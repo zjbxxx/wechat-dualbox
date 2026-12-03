@@ -165,6 +165,11 @@ let S = null, sel = null, busy = false, lastLogLen = 0;
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const short = p => {
+  const h = S && S.home;
+  p = String(p == null ? '' : p);
+  return (h && p.indexOf(h) === 0) ? '~' + p.slice(h.length) : p;
+};
 const iconURL = c => '/api/icon?t=' + TOKEN + '&path=' + encodeURIComponent(c.path) + '&v=' + (c.iconV || 0);
 
 async function api(p, opt) {
@@ -248,7 +253,7 @@ function renderDetail() {
     ['签名', c.adhoc ? 'ad-hoc 本地签名' : ('开发者签名 ' + (c.team || '')),
       ],
     ['校验', c.valid ? '通过（valid on disk）' : '未通过，建议修复'],
-    ['数据目录', c.container],
+    ['数据目录', short(c.container)],
     ['状态', c.running ? '正在运行' : '未运行'],
     ['防覆盖', c.dirLocked ? '已上锁（整包替换会被系统拒绝）'
       : (c.locked ? '仅内部文件锁定（拦不住整包替换）' : '未锁定')],

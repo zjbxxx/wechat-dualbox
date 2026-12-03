@@ -500,6 +500,7 @@ def build_state(force=False):
         "nextSuffix": next_suffix(),
         "writable": os.access(APP_ROOT, os.W_OK),
         "runningCount": len([c for c in copies if c["running"]]),
+        "home": os.path.expanduser("~"),
     }
     STATE_CACHE["data"] = data
     STATE_CACHE["at"] = time.time()
