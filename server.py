@@ -897,7 +897,7 @@ def run_job(jid):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "WeChatDualBox/1.0"
+    server_version = "wechat-dualbox/1.0"
 
     def log_message(self, *args):
         pass

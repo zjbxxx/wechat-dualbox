@@ -45,7 +45,7 @@
 
 ```bash
 git clone <this-repo>
-cd WeChatDualBox
+cd wechat-dualbox
 
 ./build.sh              # 构建到 ./dist/微信双开助手.app
 ./build.sh --install    # 构建并安装到 /Applications
